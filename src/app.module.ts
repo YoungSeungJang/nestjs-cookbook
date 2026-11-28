@@ -5,11 +5,10 @@ import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { CommonModule } from './common/common.module';
 import { UsersModule } from './users/users.module';
 import { PostsModule } from './posts/posts.module';
-import { CommonModule } from './common/common.module';
-import { UsersModule } from './users/users.module';
+import { CommentsModule } from './comments/comments.module';
 
 @Module({
-  imports: [CommonModule, UsersModule, PostsModule],
+  imports: [CommonModule, UsersModule, PostsModule, CommentsModule],
   controllers: [AppController],
   providers: [AppService],
 })
