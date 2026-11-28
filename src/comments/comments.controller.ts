@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import type { Comment } from './interfaces/comment.interface';
 
 @Controller()
 export class CommentsController {
