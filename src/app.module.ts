@@ -4,9 +4,12 @@ import { AppService } from './app.service';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { CommonModule } from './common/common.module';
 import { UsersModule } from './users/users.module';
+import { PostsModule } from './posts/posts.module';
+import { CommonModule } from './common/common.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [CommonModule, UsersModule],
+  imports: [CommonModule, UsersModule, PostsModule],
   controllers: [AppController],
   providers: [AppService],
 })
