@@ -1,44 +1,30 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+} from '@nestjs/common';
 import { CommonService } from '../common/common.service';
 import { UsersService } from '../users/users.service';
+import { CreatePostDto } from './dto/create-post.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import type { Post } from './interfaces/post.interface';
-import type { CreatePostDto } from './dto/create-post.dto';
-import type { UpdatePostDto } from './dto/update-post.dto';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Injectable()
 export class PostsService {
   private nextId = 1;
   private posts: Post[] = [];
 
-  // UsersService와 CommonService를 모두 주입받는다
   constructor(
-    private readonly usersService: UsersService,
-    private readonly commonService: CommonService
+    private readonly commonService: CommonService,
+    private readonly usersService: UsersService
   ) {}
 
-  /** 게시글 작성 */
-  create(dto: CreatePostDto): Post {
-    // 작성자가 존재하는지 확인 (없으면 NotFoundException 발생)
-    this.usersService.findOne(dto.authorId);
-
-    const now = this.commonService.formatDate(new Date());
-    const post: Post = {
-      id: this.nextId++,
-      title: dto.title,
-      content: dto.content,
-      authorId: dto.authorId,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.posts.push(post);
-    return post;
-  }
-
-  /** 게시글 목록 조회 (검색, 페이지네이션) */
   findAll(query: PaginationQueryDto) {
-    let result = this.posts;
+    // page, limit은 선택 값이므로 기본값을 지정한다
     const { search, page = 1, limit = 10 } = query;
+    let result = this.posts;
 
     if (search) {
       result = result.filter((post) => post.title.includes(search));
@@ -50,35 +36,78 @@ export class PostsService {
     return {
       data: result.slice(start, end),
       total: result.length,
-      page: page,
-      limit: limit,
+      page,
+      limit,
     };
   }
 
-  /** 게시글 상세 조회 */
   findOne(id: number): Post {
     const post = this.posts.find((p) => p.id === id);
+
     if (!post) {
-      throw new NotFoundException(`게시글을 찾을 수 없습니다 (ID: ${id})`);
+      // NotFoundException -> 404 응답
+      throw new NotFoundException(`ID ${id}인 게시글을 찾을 수 없습니다`);
     }
+
     return post;
   }
 
-  /** 게시글 수정 */
-  update(id: number, dto: UpdatePostDto): Post {
-    const post = this.findOne(id);
-    const updated: Post = {
-      ...post,
-      ...dto,
-      updatedAt: this.commonService.formatDate(new Date()),
+  create(createPostDto: CreatePostDto, authorId: number): Post {
+    // 같은 제목의 게시글이 있는지 확인
+    const exists = this.posts.find((p) => p.title === createPostDto.title);
+
+    if (exists) {
+      // ConflictException -> 409 응답
+      throw new ConflictException(
+        `"${createPostDto.title}" 제목의 게시글이 이미 존재합니다`
+      );
+    }
+
+    const now = this.commonService.formatDate(new Date());
+    const newPost: Post = {
+      id: this.nextId++,
+      title: createPostDto.title,
+      content: createPostDto.content,
+      authorId,
+      createdAt: now,
+      updatedAt: now,
     };
-    this.posts = this.posts.map((p) => (p.id === id ? updated : p));
-    return updated;
+
+    this.posts.push(newPost);
+    return newPost;
   }
 
-  /** 게시글 삭제 */
-  remove(id: number): void {
-    this.findOne(id);
+  update(id: number, updatePostDto: UpdatePostDto, userId: number): Post {
+    const post = this.findOne(id); // 게시글이 없으면 NotFoundException
+
+    // 작성자만 수정 가능
+    if (post.authorId !== userId) {
+      // ForbiddenException -> 403 응답
+      throw new ForbiddenException('본인이 작성한 게시글만 수정할 수 있습니다');
+    }
+
+    Object.assign(post, updatePostDto, {
+      updatedAt: this.commonService.formatDate(new Date()),
+    });
+
+    return post;
+  }
+
+  remove(id: number, userId: number): void {
+    const post = this.findOne(id); // 게시글이 없으면 NotFoundException
+
+    // 작성자만 삭제 가능
+    if (post.authorId !== userId) {
+      // ForbiddenException -> 403 응답
+      throw new ForbiddenException('본인이 작성한 게시글만 삭제할 수 있습니다');
+    }
+
+    this.posts = this.posts.filter((p) => p.id !== id);
+  }
+
+  // forceRemove — 관리자 전용, 작성자 확인 없이 삭제
+  forceRemove(id: number): void {
+    this.findOne(id); // 게시글이 없으면 NotFoundException
     this.posts = this.posts.filter((p) => p.id !== id);
   }
 }
